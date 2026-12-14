@@ -16,8 +16,10 @@ jobs:
       - name: Verify architectures
         run: lipo -archs "dist/流光歌词.app/Contents/MacOS/LyricFlow"
       - name: Package app
-        run: ditto -c -k --keepParent "dist/流光歌词.app" "LyricFlow-0.1.0-universal.zip"
+        run: |
+          VERSION=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+          ditto -c -k --sequesterRsrc --keepParent "dist/流光歌词.app" "LyricFlow-${VERSION}-universal.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: LyricFlow-macOS-universal
-          path: LyricFlow-0.1.0-universal.zip
+          path: LyricFlow-*-universal.zip
