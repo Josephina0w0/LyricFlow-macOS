@@ -36,4 +36,29 @@ final class OverlayLayoutTests: XCTestCase {
         XCTAssertLessThan(cornerAlpha, 0.02)
         XCTAssertGreaterThan(backgroundAlpha, 0.65)
     }
+
+    func testRepeatedResizingKeepsAStableHorizontalAnchor() {
+        let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let anchor: CGFloat = 720
+        let widths: [CGFloat] = [180, 596, 243, 512, 150, 600, 214]
+
+        for width in widths {
+            let origin = OverlayPositioning.originX(
+                anchor: anchor,
+                width: width,
+                visibleFrame: screen
+            )
+            XCTAssertEqual(origin + width / 2, anchor, accuracy: 0.001)
+        }
+    }
+
+    func testScreenClampingDoesNotMutateTheStoredAnchor() {
+        let screen = NSRect(x: 0, y: 0, width: 1000, height: 700)
+        let anchor: CGFloat = 980
+        let wideOrigin = OverlayPositioning.originX(anchor: anchor, width: 600, visibleFrame: screen)
+        let shortOrigin = OverlayPositioning.originX(anchor: anchor, width: 180, visibleFrame: screen)
+
+        XCTAssertEqual(wideOrigin, 392, accuracy: 0.001)
+        XCTAssertEqual(shortOrigin, 812, accuracy: 0.001)
+    }
 }

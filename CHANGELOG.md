@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 — 2026-12-14
+
+- Fix the floating lyrics window gradually drifting left while its width changes.
+- Keep the overlay inside the active screen without changing its saved horizontal anchor.
+- Preserve a manually dragged position when the overlay is locked again.
+
 ## 0.1.0 — 2026-10-22
 
 - Initial public release.

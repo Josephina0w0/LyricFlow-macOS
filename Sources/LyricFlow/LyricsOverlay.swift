@@ -9,6 +9,10 @@ final class LyricsOverlayController {
     private var lastNextText = ""
     private var hoverTimer: Timer?
     private var isHiddenByPointer = false
+    private var horizontalAnchor: CGFloat = 0
+    private var anchorScreen: NSScreen?
+    private var moveObserver: NSObjectProtocol?
+    private var isApplyingLayout = false
 
     var backgroundOpacity: CGFloat { lyricView.backgroundOpacity }
 
@@ -35,13 +39,26 @@ final class LyricsOverlayController {
         panel.orderFrontRegardless()
         positionAtBottom()
 
+        moveObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didMoveNotification,
+            object: panel,
+            queue: .main
+        ) { [weak self] _ in
+            self?.rememberUserPosition()
+        }
+
         hoverTimer = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in
             self?.updatePointerAvoidance()
         }
         RunLoop.main.add(hoverTimer!, forMode: .common)
     }
 
-    deinit { hoverTimer?.invalidate() }
+    deinit {
+        hoverTimer?.invalidate()
+        if let moveObserver {
+            NotificationCenter.default.removeObserver(moveObserver)
+        }
+    }
 
     func update(current: String, next: String, source: String? = nil) {
         lyricView.currentText = current
@@ -71,6 +88,9 @@ final class LyricsOverlayController {
     func toggleLock() -> Bool {
         isLocked.toggle()
         panel.ignoresMouseEvents = isLocked
+        if isLocked {
+            rememberUserPosition()
+        }
         if !isLocked, isHiddenByPointer {
             isHiddenByPointer = false
             if isVisible { panel.orderFrontRegardless() }
@@ -104,19 +124,51 @@ final class LyricsOverlayController {
     }
 
     private func resizeToFit() {
-        let screen = panel.screen ?? NSScreen.main
+        let screen = anchorScreen ?? panel.screen ?? NSScreen.main
         let maxWidth = min(900, max(360, (screen?.visibleFrame.width ?? 1200) * 0.62))
         let target = lyricView.requiredSize(maxWidth: maxWidth)
         let oldFrame = panel.frame
-        let newOrigin = NSPoint(x: oldFrame.midX - target.width / 2, y: oldFrame.minY)
+        let visibleFrame = screen?.visibleFrame ?? oldFrame
+        let newOrigin = NSPoint(
+            x: OverlayPositioning.originX(
+                anchor: horizontalAnchor,
+                width: target.width,
+                visibleFrame: visibleFrame
+            ),
+            y: oldFrame.minY
+        )
+        isApplyingLayout = true
         panel.setFrame(NSRect(origin: newOrigin, size: target), display: true, animate: false)
         lyricView.frame = NSRect(origin: .zero, size: target)
+        isApplyingLayout = false
     }
 
     private func positionAtBottom() {
         guard let visible = NSScreen.main?.visibleFrame else { return }
         let frame = panel.frame
-        panel.setFrameOrigin(NSPoint(x: visible.midX - frame.width / 2, y: visible.minY + 54))
+        horizontalAnchor = visible.midX
+        anchorScreen = NSScreen.main
+        isApplyingLayout = true
+        panel.setFrameOrigin(NSPoint(x: horizontalAnchor - frame.width / 2, y: visible.minY + 54))
+        isApplyingLayout = false
+    }
+
+    private func rememberUserPosition() {
+        guard !isApplyingLayout else { return }
+        horizontalAnchor = panel.frame.midX
+        anchorScreen = panel.screen ?? anchorScreen
+    }
+}
+
+enum OverlayPositioning {
+    private static let screenInset: CGFloat = 8
+
+    static func originX(anchor: CGFloat, width: CGFloat, visibleFrame: NSRect) -> CGFloat {
+        let preferred = anchor - width / 2
+        let minimum = visibleFrame.minX + screenInset
+        let maximum = visibleFrame.maxX - width - screenInset
+        guard maximum >= minimum else { return visibleFrame.midX - width / 2 }
+        return min(max(preferred, minimum), maximum)
     }
 }
 
